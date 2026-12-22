@@ -2,7 +2,7 @@ Treasury Auction Data with Runness
 
 ## Overview
 
-This dataset combines comprehensive U.S. Treasury auction statistics from TreasuryDirect.gov with runness calculations. Unlike the CRSP-based dataset, this data is **frequently updated with minimal lag**, making it ideal for real-time analysis of Treasury market conditions.
+This dataset combines comprehensive U.S. Treasury auction statistics from TreasuryDirect.gov with runness calculations. Unlike the CRSP-based dataset, this data is **frequently updated with minimal lag**, making it ideal for real-time analysis of Treasury market conditions. The copy built in December 2026 stops in February 2026.
 
 The dataset provides detailed information about U.S. Treasury securities and auction outcomes. Treasury securities are financial instruments used by the U.S. government to borrow money. The auction process is a critical mechanism that determines the demand for these securities, their pricing, and the borrowing cost for the government.
 
@@ -175,8 +175,11 @@ This critical field identifies the on-the-run status of securities.
 - `1` = First off-the-run (previously on-the-run)
 - `2` = Second off-the-run
 - Higher values indicate older issues
+- `-1` = Not issued yet on the auction date, so it has no rank
 
-The runness calculation is performed by grouping securities by their `type` (Note/Bond) and `term` (2-Year, 10-Year, etc.), then ranking by auction date. This provides accurate classification of liquidity tiers, as on-the-run securities typically trade with higher liquidity and lower yields than off-the-run securities.
+A new security is issued a few days after its auction, so on the auction date only a reopened security has a rank. That is why 1,880 of the 2,312 rows have `run = -1`: they are the first auctions of a security, which becomes on-the-run when it is issued. Before December 2026 these rows had `run = 0`.
+
+The runness calculation is performed by grouping securities by their `type` (Note/Bond) and `term` (2-Year, 10-Year, etc.), then ranking by issue date. This provides accurate classification of liquidity tiers, as on-the-run securities typically trade with higher liquidity and lower yields than off-the-run securities.
 
 ### 4. Auction Metrics
 
@@ -588,9 +591,9 @@ These fields apply only to Treasury Inflation-Protected Securities.
 
 ---
 
-## Comparison with CRSP_TFZ_with_runness
+## Comparison with crsp_treasury_daily
 
-| Feature | treasury_auction_with_runness | CRSP_TFZ_with_runness |
+| Feature | treasury_auctions | crsp_treasury_daily |
 |---------|-------------------------------|------------------------|
 | **Data Lag** | Minimal (hours/days) | Weeks/months |
 | **Update Frequency** | Very frequent | Periodic CRSP updates |
@@ -609,7 +612,7 @@ These fields apply only to Treasury Inflation-Protected Securities.
 
 1. **Security Coverage**: Notes and Bonds only (Bills excluded from runness calculation)
 2. **Date Alignment**: Runness is calculated as of the auction date
-3. **Missing Runness**: Securities without runness data (rare edge cases) are assigned `run=0`
+3. **Missing Runness**: Securities not issued yet on the auction date (81% of rows) are assigned `run=-1`
 4. **Reopenings**: Reopened securities have both `originalCusip` and current `cusip`, with dated dates matching the original issue
 5. **TIPS**: Special inflation-adjustment fields available for Treasury Inflation-Protected Securities
 6. **Missing Values**: Some fields may be null/missing for securities where they don't apply (e.g., TIPS fields for nominal securities)
@@ -640,18 +643,11 @@ For TIPS, analyze the spread between nominal Treasury yields and TIPS yields (br
 Monitor **direct bidder** and **indirect bidder** participation as proxies for foreign central bank and foreign institutional demand. High foreign participation supports dollar and Treasury demand; declining participation may signal reduced appetite for U.S. debt.
 
 ### 8. On-the-Run Liquidity Premium
-Use the **run** indicator to study how auction demand differs between on-the-run (run=0) and off-the-run securities. On-the-run securities typically have higher bid-to-cover ratios and lower yields due to superior liquidity.
+The **run** indicator separates first auctions (run=-1) from reopenings of the on-the-run security (run=0) and of older ones (run≥1, 33 auctions). For on-the-run and off-the-run yields and returns, use `crsp_treasury_daily`.
 
 ---
 
 ## Loading the Data
-
-### Using the helper function:
-
-```python
-from src.pull_CRSP_treasury import load_treasury_auction_with_runness
-df = load_treasury_auction_with_runness()
-```
 
 ### Direct loading:
 
@@ -660,16 +656,16 @@ import chartbook
 import pandas as pd
 
 DATA_DIR = chartbook.env.get_project_root() / "_data"
-df = pd.read_parquet(DATA_DIR / "treasury_auction_with_runness.parquet")
+df = pd.read_parquet(DATA_DIR / "treasury_auctions.parquet")
 ```
 
 ---
 
 ## Dataset Statistics
 
-- **Total Records**: 10,722+ auction records
+- **Total Records**: 2,312 auction records
 - **Security Types**: Notes and Bonds (Bills excluded)
-- **Date Range**: Historical auctions through present
+- **Date Range**: Auctions from October 1979 to February 2026
 - **Update Frequency**: Very frequent (hours to days after auction)
 - **Total Fields**: 120+ columns
 
@@ -685,6 +681,6 @@ df = pd.read_parquet(DATA_DIR / "treasury_auction_with_runness.parquet")
 
 ## Related Datasets
 
-- **CRSP_TFZ_with_runness**: For historical daily price data with runness
+- **crsp_treasury_daily**: For historical daily price data with runness
 - **treasuries_with_run_status**: Pure runness calculations by date, CUSIP, term, and type
 - **treasury_auction_stats**: Raw auction data without runness calculations

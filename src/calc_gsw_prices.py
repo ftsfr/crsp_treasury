@@ -108,8 +108,11 @@ def svensson_discount(maturities, params):
 # ---------------------------------------------------------------------------
 
 
-def get_coupon_dates(quote_date, maturity_date):
+def get_coupon_dates(quote_date, maturity_date, dated_date=None):
     """Generate semiannual coupon payment dates between quote_date and maturity_date.
+
+    Each date is counted back from maturity. A security that matures on the last
+    day of a month pays its coupons on the last day of the month.
 
     Parameters
     ----------
@@ -117,6 +120,9 @@ def get_coupon_dates(quote_date, maturity_date):
         The quotation (settlement) date
     maturity_date : pd.Timestamp
         The bond's maturity date
+    dated_date : pd.Timestamp, optional
+        The date from which the bond accrues interest. It pays no coupon on or
+        before this date, which matters for quotes made before the bond is issued.
 
     Returns
     -------
@@ -127,20 +133,18 @@ def get_coupon_dates(quote_date, maturity_date):
     quote_date = pd.to_datetime(quote_date)
     maturity_date = pd.to_datetime(maturity_date)
 
-    n_periods = int(np.ceil((maturity_date - quote_date).days / 180))
-    if n_periods <= 0:
-        return None
+    start_date = quote_date
+    if pd.notna(dated_date):
+        start_date = max(quote_date, pd.to_datetime(dated_date))
 
-    dates = pd.date_range(
-        end=maturity_date,
-        periods=n_periods,
-        freq=pd.DateOffset(months=6),
-    )
-    dates = dates[dates > quote_date]
-
-    if len(dates) == 0:
-        return None
-    return dates
+    dates = []
+    date = maturity_date
+    while date > start_date:
+        dates.append(date)
+        date = maturity_date - pd.DateOffset(months=6 * len(dates))
+        if maturity_date.is_month_end:
+            date += pd.offsets.MonthEnd(0)
+    return pd.DatetimeIndex(dates[::-1]) if dates else None
 
 
 def build_cashflows_for_date(df_date):
@@ -150,7 +154,7 @@ def build_cashflows_for_date(df_date):
     ----------
     df_date : pd.DataFrame
         Subset of CRSP data for a single quote date. Must have columns:
-        caldt, tmatdt, tcouprt.
+        caldt, tdatdt, tmatdt, tcouprt.
 
     Returns
     -------
@@ -167,7 +171,7 @@ def build_cashflows_for_date(df_date):
 
     for idx, row in df_date.iterrows():
         mat = row["tmatdt"]
-        coupon_dates = get_coupon_dates(quote_date, mat)
+        coupon_dates = get_coupon_dates(quote_date, mat, row["tdatdt"])
         if coupon_dates is not None and len(coupon_dates) > 0:
             bond_info[idx] = (coupon_dates, row["tcouprt"], mat)
             all_dates.update(coupon_dates)
@@ -240,7 +244,8 @@ def bond_equiv_ytm(cashflows_vec, times, dirty_price):
     Finds the semiannual yield y such that:
         sum(CF_j / (1 + y/2)^(2*t_j)) = dirty_price
 
-    This matches the CRSP tdyld convention (semiannual compounding).
+    CRSP's tdyld is a continuously compounded daily rate. To compare the two, use
+    2 * (exp(182.5 * tdyld) - 1).
 
     Parameters
     ----------

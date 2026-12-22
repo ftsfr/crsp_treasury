@@ -25,8 +25,8 @@ def gsw_comparison_df():
     - price_dirty is non-NaN
     - tdyld > 0 (excludes missing/invalid CRSP yields which use -99 sentinel)
 
-    Note: CRSP tdyld is a daily yield. We annualize it via (1+tdyld)^365-1
-    for comparison with gsw_ytm which is an annualized bond-equivalent yield.
+    Note: CRSP tdyld is a continuously compounded daily yield. We turn it into a
+    bond-equivalent yield, 2 * (exp(182.5 * tdyld) - 1), to compare it with gsw_ytm.
     """
     df = pd.read_parquet(DATA_DIR / "crsp_treasury_daily.parquet")
     mask = (
@@ -39,7 +39,7 @@ def gsw_comparison_df():
     )
     filtered = df[mask].copy()
     filtered["price_error"] = filtered["gsw_price_dirty"] - filtered["price_dirty"]
-    filtered["tdyld_annual"] = (1 + filtered["tdyld"]) ** 365 - 1
+    filtered["tdyld_annual"] = 2 * (np.exp(182.5 * filtered["tdyld"]) - 1)
     filtered["yield_error"] = filtered["gsw_ytm"] - filtered["tdyld_annual"]
     return filtered
 
@@ -78,8 +78,8 @@ class TestGSWPriceSanity:
 class TestGSWYieldSanity:
     """Verify GSW model-implied YTM is in the ballpark of CRSP market YTM.
 
-    CRSP tdyld is a daily yield; we annualize via (1+d)^365-1 before comparing
-    to gsw_ytm (annualized bond-equivalent yield).
+    CRSP tdyld is a continuously compounded daily yield; it is turned into a
+    bond-equivalent yield before the comparison.
     """
 
     def test_mean_yield_error_near_zero(self, gsw_comparison_df):

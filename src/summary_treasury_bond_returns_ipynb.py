@@ -104,16 +104,19 @@ display(df_fed_yield_curve)
 #   security-level observations keyed by `kytreasno` and quotation date
 #   (`caldt`), with unadjusted holding-period return `tdretnua`.
 #
-# ### 2. Daily → Monthly Compounding
+# ### 2. Monthly Returns
 #
 # * **Month-end stamping**:
 #   * Map each `caldt` to its month-end date.
 #
-# * **Compound within the month**:
-#   * For each security and month, compound the daily unadjusted returns into a
-#     monthly return: `(1 + tdretnua).prod() - 1`.
-#   * Carry the last in-month value of the remaining columns (e.g.
-#     `days_to_maturity`) alongside the compounded return.
+# * **CRSP's monthly unadjusted return**:
+#   * (Price + accrued interest at the end of the month + interest paid in it) /
+#     (price + accrued interest at the end of the last month) - 1. Interest is not
+#     reinvested.
+#   * Keep a month only if the security has a return on the month's first trading
+#     day and a price on its last one. The months of issue and maturity drop out.
+#   * Carry the value of the remaining columns (e.g. `days_to_maturity`) on the last
+#     trading day of the month.
 #
 # ### 3. Maturity Grouping
 #
@@ -125,6 +128,9 @@ display(df_fed_yield_curve)
 #   * Bins: `np.arange(0, 5.5, 0.5)` = [0.0, 0.5, 1.0, ..., 5.0], left-closed
 #     (`right=False`).
 #
+# * **Flower bonds**:
+#   * Drop the ten bonds in `FLOWER_BONDS`, which stands in for CRSP's flag `iflwr`.
+#
 # * **Group assignment**:
 #   * Assign each bond-month to a maturity group via `pd.cut`.
 #   * Drop observations with a missing group (maturity outside 0-5 years) and
@@ -133,7 +139,7 @@ display(df_fed_yield_curve)
 # ### 4. Portfolio Construction
 #
 # * **Return aggregation**:
-#   * Drop observations with a missing compounded return.
+#   * Drop observations with a missing return.
 #   * Group by month-end date and maturity group and take the equal-weighted
 #     mean return within each group.
 #   * Pivot to wide format: one row per month, columns `1`-`10` (renamed from
@@ -281,10 +287,12 @@ for i in range(10):
 #
 # * The returns between **FTSFR portfolios (blue)** and **HKM portfolios (red)** show **close alignment**, indicating a consistent term-structure pattern across both datasets.
 # * During periods of heightened volatility-such as the **2008 financial crisis** -portfolios with longer time to maturity generally exhibit greater return sensitivity, seen consistently in both series.
-# * Small return differences may result from:
+# * The remaining differences are small (0.27 to 0.61 bp a month on average) and come from:
 #
-#   * Rounding errors due to different data sources and small values.
-#   * Missing values in the HKM data.
+#   * Rounding: HKM publish four decimals, which alone gives about 0.25 bp.
+#   * Bucket edges: CRSP does not say how it counts a month. We use half-years of 365.25 days; months of 30.4 days would bring the average difference to about 0.30 bp.
+#   * The early 1970s, when a bucket holds few bonds and the CRSP quotes may have been revised since.
+# * HKM's 12 blank months after February 1971 are months in which one of the ten buckets is empty.
 #
 # ---
 #

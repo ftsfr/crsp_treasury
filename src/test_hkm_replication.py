@@ -11,9 +11,9 @@ U.S. Treasury bond test portfolios (columns "US_bonds_01" through
 Those test assets are equal-weighted CRSP Treasury portfolios sorted into
 6-month maturity buckets from 0 to 5 years. These tests verify that our
 reconstruction from the CRSP daily Treasury files tracks the published HKM
-portfolios month by month. As of 2026, each portfolio's correlation with its
-HKM counterpart exceeds 0.995 with a mean absolute return difference under
-6 bps; thresholds below leave headroom for sample updates.
+portfolios month by month. As of December 2026, each portfolio's correlation with
+its HKM counterpart is at least 0.9998, with a mean absolute return difference
+of 0.27 to 0.61 bp. HKM publish four decimals, which alone gives about 0.25 bp.
 """
 
 import sys
@@ -32,8 +32,8 @@ DATA_DIR = BASE_DIR / "_data"
 
 N_PORTFOLIOS = 10
 MIN_OVERLAP_MONTHS = 300
-MIN_CORRELATION = 0.98
-MAX_MEAN_ABS_DIFF = 0.0020  # 20 bps
+MIN_CORRELATION = 0.999
+MAX_MEAN_ABS_DIFF = 0.0001  # 1 bp
 
 
 @pytest.fixture(scope="module")
@@ -92,5 +92,5 @@ class TestHKMReplication:
         mae = (merged_portfolios[ours] - merged_portfolios[theirs]).abs().mean()
         assert mae < MAX_MEAN_ABS_DIFF, (
             f"Portfolio {ours} vs {theirs}: mean abs diff = {mae * 1e4:.2f} bps, "
-            f"expected < {MAX_MEAN_ABS_DIFF * 1e4:.0f} bps"
+            f"expected < {MAX_MEAN_ABS_DIFF * 1e4:.0f} bp"
         )

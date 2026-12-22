@@ -14,7 +14,7 @@ Inputs:
     - treasuries_with_run_status.parquet: Auction-based runness calculations by date, term, and type
 
 Outputs:
-    - treasury_auction_with_runness.parquet: Auction data enriched with runness measures
+    - treasury_auctions.parquet: Auction data enriched with runness measures
 
 The merge is performed on:
     - CUSIP (security identifier)
@@ -58,6 +58,7 @@ def merge_auction_with_runness(data_dir=DATA_DIR):
         - 1 = first off-the-run
         - 2 = second off-the-run
         - etc.
+        - -1 = not issued yet on the auction date, so it has no rank
 
     Notes
     -----
@@ -65,7 +66,8 @@ def merge_auction_with_runness(data_dir=DATA_DIR):
     1. Load treasury auction data (all auction statistics from TreasuryDirect)
     2. Load runness data (properly grouped by term and type)
     3. Merge on cusip and auctionDate (matching to runness date)
-    4. For unmatched securities, assign run=0 (conservative default)
+    4. For unmatched securities, assign run=-1. A new security is issued after its auction,
+       so on the auction date only a reopened security has a rank
 
     Key columns in the output include:
     - All auction statistics (bidToCoverRatio, totalAccepted, totalTendered, etc.)
@@ -117,15 +119,14 @@ def merge_auction_with_runness(data_dir=DATA_DIR):
         columns={"term_runness": "runness_term", "type_runness": "runness_type"}
     )
 
-    # Fill missing runness with 0 (securities not in runness data)
-    # This is a conservative approach - treats unmatched securities as on-the-run
+    # Unmatched securities are not issued yet, so they have no rank
     n_missing = merged_df["run"].isna().sum()
     if n_missing > 0:
         print(
             f"  Warning: {n_missing:,} records ({n_missing / len(merged_df) * 100:.1f}%) have no runness data"
         )
-        print("  Assigning run=0 to these securities")
-        merged_df["run"] = merged_df["run"].fillna(0).astype(int)
+        print("  Assigning run=-1 to these securities")
+        merged_df["run"] = merged_df["run"].fillna(-1).astype(int)
     else:
         merged_df["run"] = merged_df["run"].astype(int)
 

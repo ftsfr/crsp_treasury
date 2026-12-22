@@ -193,15 +193,21 @@ def task_calc_gsw_prices():
 
 
 def task_test():
-    """Run pytest suite: GSW pricing sanity checks and HKM replication checks."""
+    """Run pytest suite: rules on made-up bonds, GSW pricing sanity, HKM replication."""
     return {
         "actions": [
-            "python -m pytest ./src/test_gsw_sanity.py ./src/test_hkm_replication.py "
+            "python -m pytest ./src/test_treasury_rules.py "
+            "./src/test_gsw_sanity.py ./src/test_hkm_replication.py "
             "-v --tb=short "
             f"--junitxml=\"{OUTPUT_DIR / 'test_results.xml'}\"",
         ],
         "targets": [OUTPUT_DIR / "test_results.xml"],
         "file_dep": [
+            "./src/calc_gsw_prices.py",
+            "./src/calc_treasury_bond_returns.py",
+            "./src/merge_auction_with_runness.py",
+            "./src/merge_crsp_with_runness.py",
+            "./src/test_treasury_rules.py",
             "./src/test_gsw_sanity.py",
             "./src/test_hkm_replication.py",
             DATA_DIR / "crsp_treasury_daily.parquet",

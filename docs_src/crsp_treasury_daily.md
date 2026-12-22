@@ -2,13 +2,13 @@ CRSP Treasury Data with Runness
 
 ## Overview
 
-This dataset combines comprehensive U.S. Treasury daily price and yield data from CRSP (Center for Research in Security Prices) with auction-based runness calculations. It provides a complete historical time series of Treasury securities with accurate on-the-run vs off-the-run classification.
+This dataset combines comprehensive U.S. Treasury daily price and yield data from CRSP (Center for Research in Security Prices) with auction-based runness calculations. It provides a complete historical time series of Treasury securities with on-the-run vs off-the-run classification where the auction data allow it.
 
 ## Key Features
 
 - **Historical Depth**: Daily data from 1970 to present (2.5+ million observations)
 - **Comprehensive Coverage**: Notes and Bonds with complete price, yield, and duration data
-- **Accurate Runness**: Calculated from actual auction data, grouped by security type and standard auction terms
+- **Runness**: Calculated from actual auction data, grouped by security type and standard auction terms
 - **Daily Time Series**: Bid/ask prices, yields, duration, returns, and accrued interest
 - **GSW Model-Implied Pricing**: Model-implied dirty/clean prices and YTM from the Fed's published Svensson yield curve parameters
 
@@ -21,7 +21,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 
 ## Important Note on Data Lag
 
-**CRSP data may have a lag of several weeks to months** depending on when CRSP updates their database. For analysis requiring the most current data, use the `treasury_auction_with_runness` dataset instead, which is updated very frequently with minimal lag.
+**CRSP data may have a lag of several weeks to months** depending on when CRSP updates their database. For analysis requiring the most current data, use the `treasury_auctions` dataset instead, whose source is updated within days of each auction. (The copy built in December 2026 stops in February 2026.)
 
 ## Main Columns
 
@@ -47,7 +47,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 #### tcusip
 **Treasury CUSIP**
 - Committee on Uniform Security Identification Procedures number
-- 9-character unique security identifier
+- First 8 characters of the 9-character CUSIP (no check digit)
 - CUSIP assignment began in 1968
 - Issues that matured prior to 1968 are assigned `OXX`
 - Earliest maturity with CUSIP: February 15, 1969
@@ -60,7 +60,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 - Date associated with the daily quotation
 - Main time series index
 - Type: datetime64[ns]
-- Range: 1970-01-02 to 2025-09-30
+- Range: 1970-01-02 to 2026-06-30
 
 #### tdatdt
 **Date Dated by Treasury**
@@ -87,13 +87,13 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 #### tdbid
 **Daily Bid Price**
 - Daily bid price per $100 face value
-- Set to zero for missing values
+- Null when missing
 - Type: Float64
 
 #### tdask
 **Daily Ask Price**
 - Daily ask price per $100 face value
-- Set to zero for missing values
+- Null when missing
 - Type: Float64
 
 #### price_dirty
@@ -112,20 +112,24 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 
 #### tdyld
 **Daily Series of Promised Yield (Yield to Maturity)**
-- Also called yield to maturity
+- A **continuously compounded daily rate**, as a decimal (0.0001 is about 3.7% a year)
+- Bond-equivalent yield, comparable with `gsw_ytm`: `2 * (exp(182.5 * tdyld) - 1)`
 - Single interest rate that equates present value of future cash flows to full price
 - Full price = nominal price + accrued interest
-- Set to -99 if price is missing
+- Null if the price is missing
 - Type: Float64
 
 ### GSW Model-Implied Values
+
+These columns are filled **from January 2017 on** (`GSW_START_DATE` in `dodo.py`) to keep the run short.
 
 #### gsw_price_dirty
 **GSW Model-Implied Dirty Price**
 - Present discounted value of all future cashflows using the Fed's published Svensson (Nelson-Siegel-Svensson) yield curve parameters
 - Calculated as: `cashflows @ discount_factors` where discount factors `d(t) = exp(-y(t) * t)` come from the Svensson model
 - Svensson parameters (BETA0-3, TAU1-2) are published daily by the Federal Reserve
-- NaN for callable bonds, T-bills, and dates without Fed yield curve parameters
+- Coupon dates are counted back from maturity, on the last day of the month if the bond matures on one. No coupon is paid on or before the dated date
+- NaN before 2017 and on dates without Fed yield curve parameters
 - Type: Float64
 - Reference: Gurkaynak, Sack, and Wright (2007)
 
@@ -139,7 +143,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 #### gsw_ytm
 **GSW Model-Implied Yield to Maturity**
 - Bond-equivalent yield implied by the GSW dirty price
-- Semiannual compounding convention (matches CRSP `tdyld`)
+- Annual rate with semiannual compounding, as a decimal. CRSP's `tdyld` is a daily rate: convert it before comparing the two
 - Solved via root-finding: the yield `y` such that `sum(CF_j / (1 + y/2)^(2*t_j)) = gsw_price_dirty`
 - NaN when gsw_price_dirty is NaN
 - Type: Float64
@@ -170,8 +174,8 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
   - `12` = Inflation-Adjusted Notes (TIPS)
 - Type: Float64
 - Distribution in current dataset:
-  - Type 1 (Noncallable Bond): 633,159 observations
-  - Type 2 (Noncallable Note): 1,875,756 observations
+  - Type 1 (Noncallable Bond): 653,340 observations
+  - Type 2 (Noncallable Note): 1,920,764 observations
 
 #### callable
 **Callable Flag**
@@ -179,18 +183,18 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 - True = Security can be called before maturity
 - False = Security cannot be called
 - Type: bool
-- Note: All securities in current dataset are non-callable (callable=False)
+- Note: Always False here, because the pull takes only itype 1 and 2 (noncallable)
 
 #### original_maturity
 **Original Maturity (Years)**
 - Time from issue date to maturity in years
-- Calculated as (tmatdt - tdatdt) / 365.25
+- Calculated as (tmatdt - tdatdt) / 365, **rounded to whole years**
 - Type: Float64
 
 #### years_to_maturity
 **Years to Maturity**
 - Time from quotation date to maturity in years
-- Calculated as (tmatdt - caldt) / 365.25
+- Calculated as (tmatdt - caldt) / 365, **rounded to whole years**. Use `days_to_maturity` for anything finer
 - Type: Float64
 
 #### days_to_maturity
@@ -214,7 +218,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 **Daily Unadjusted Return**
 - Calculated as: (Price change + Accrued interest + Paid interest) / (Previous day's price + accrued interest)
 - Formula: `(Price_t + AccInt_t + PaidInt_t) / (Price_{t-1} + AccInt_{t-1}) - 1`
-- Set to -99 when price is missing for current or previous day
+- Null when the price is missing for the current or previous day
 - For bills: tdpdint and tdaccint are always zero, simplifying to price return only
 - Type: Float64
 
@@ -252,11 +256,13 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
   - `1` = First off-the-run
   - `2` = Second off-the-run
   - etc.
+  - `-1` = Unknown: no match in the auction data
 - Type: int64
 - Calculated from auction data grouped by:
   - Security type (Note vs Bond)
   - Standard auction terms (2Y, 3Y, 5Y, 7Y, 10Y, 20Y, 30Y)
-- Securities without auction match are assigned run=0 (conservative default)
+- `-1` covers 249,920 rows (9.7%): issues sold before the auction data begin in November 1979 or after they end in February 2026, a few issues missing from them, and quotes made before the issue date. Before December 2026 these rows had `run = 0`
+- **From March 2026 on, `run` is out of date**: the auction data on disk stop in February 2026, so an issue that has been replaced since still shows `0`
 
 #### auction_term
 **Auction Term Designation**
@@ -283,7 +289,7 @@ import chartbook
 import pandas as pd
 
 DATA_DIR = chartbook.env.get_project_root() / "_data"
-df = pd.read_parquet(DATA_DIR / "CRSP_TFZ_with_runness.parquet")
+df = pd.read_parquet(DATA_DIR / "crsp_treasury_daily.parquet")
 
 # Compare yields for 10-year notes
 df_10y = df[
@@ -294,6 +300,7 @@ df_10y = df[
 # Calculate on-the-run vs off-the-run yield spread
 otr_yields = df_10y[df_10y['run'] == 0].groupby('caldt')['tdyld'].mean()
 off1_yields = df_10y[df_10y['run'] == 1].groupby('caldt')['tdyld'].mean()
+# tdyld is a daily rate, so this is the spread of two daily rates
 spread = off1_yields - otr_yields
 ```
 
@@ -302,12 +309,14 @@ spread = off1_yields - otr_yields
 Calculate holding period returns for different runness categories:
 
 ```python
-# Calculate returns for on-the-run vs off-the-run
+# Calculate returns for on-the-run vs off-the-run (run = -1 is unknown)
 returns_by_run = df.groupby(['caldt', 'run'])['tdretnua'].mean().unstack()
 
 # Analyze return differences
 return_spread = returns_by_run[1] - returns_by_run[0]  # Off-the-run minus on-the-run
 ```
+
+The mean of this spread is 11 bp a year (daily mean × 252, February 1980 to June 2026). When unmatched issues were still marked `run = 0`, the same code gave 55 bp.
 
 ### 3. Duration Analysis by Runness
 
@@ -342,6 +351,8 @@ liquidity = df.groupby('run').agg({
 Compare market prices against the yield-curve-implied fair value:
 
 ```python
+import numpy as np
+
 # Filter to priceable bonds with GSW prices
 df_priced = df[df['gsw_price_dirty'].notna()].copy()
 
@@ -350,7 +361,9 @@ df_priced['price_error'] = df_priced['price_dirty'] - df_priced['gsw_price_dirty
 df_priced['price_error_pct'] = df_priced['price_error'] / df_priced['price_dirty'] * 100
 
 # Yield spread: market YTM vs GSW-implied YTM
-df_priced['yield_spread'] = df_priced['tdyld'] - df_priced['gsw_ytm']
+# (tdyld is a continuously compounded daily rate, gsw_ytm a bond-equivalent yield)
+market_ytm = 2 * (np.exp(182.5 * df_priced['tdyld'].astype(float)) - 1)
+df_priced['yield_spread'] = market_ytm - df_priced['gsw_ytm']
 
 # Analyze cheapness/richness by runness
 cheapness = df_priced.groupby('run')['price_error_pct'].mean()
@@ -362,21 +375,22 @@ Build yield curves for on-the-run securities:
 
 ```python
 # On-the-run yield curve for a specific date
-date = '2023-12-31'
+date = '2023-12-29'  # a trading day
 otr = df[(df['caldt'] == date) & (df['run'] == 0)].copy()
-otr = otr.sort_values('years_to_maturity')
+otr = otr.sort_values('days_to_maturity')
+otr['ytm'] = 200 * (np.exp(182.5 * otr['tdyld'].astype(float)) - 1)
 
 # Plot yield curve
 import matplotlib.pyplot as plt
-plt.plot(otr['years_to_maturity'], otr['tdyld'])
+plt.plot(otr['days_to_maturity'] / 365.25, otr['ytm'])
 plt.xlabel('Years to Maturity')
 plt.ylabel('Yield (%)')
 plt.title(f'On-the-Run Treasury Yield Curve: {date}')
 ```
 
-## Comparison with treasury_auction_with_runness
+## Comparison with treasury_auctions
 
-| Feature | CRSP_TFZ_with_runness | treasury_auction_with_runness |
+| Feature | crsp_treasury_daily | treasury_auctions |
 |---------|------------------------|-------------------------------|
 | **Data Lag** | Weeks/months | Minimal (hours/days) |
 | **Update Frequency** | Periodic CRSP updates | Very frequent |
@@ -390,20 +404,14 @@ plt.title(f'On-the-Run Treasury Yield Curve: {date}')
 
 ## Data Quality Notes
 
-1. **Missing Prices**: When tdbid or tdask are 0, tdyld is set to -99
+1. **Missing Prices**: 44 rows have no bid, ask, or yield (null)
 2. **Pre-CUSIP Era**: Securities maturing before 1968 have CUSIP = "OXX"
-3. **Callable Securities**: All securities in current dataset are non-callable (post-1970 issues)
-4. **Runness Coverage**: Securities without auction data match are assigned run=0
-5. **TIPS**: Inflation-adjusted securities (itype 11 or 12) have special handling for duration (-99 for missing)
+3. **Callable Securities**: Not included. The pull takes only itype 1 and 2
+4. **Runness Coverage**: Rows without auction data match are assigned run=-1 (unknown)
+5. **TIPS**: Not included, for the same reason
+6. **Flower Bonds**: Included and not flagged. CRSP's flag `iflwr` is not in the pull; see `FLOWER_BONDS` in `src/calc_treasury_bond_returns.py`
 
 ## Loading the Data
-
-### Using the helper function:
-
-```python
-from src.pull_CRSP_treasury import load_CRSP_treasury_consolidated
-df = load_CRSP_treasury_consolidated(with_runness=True)
-```
 
 ### Direct loading:
 
@@ -412,10 +420,10 @@ import chartbook
 import pandas as pd
 
 DATA_DIR = chartbook.env.get_project_root() / "_data"
-df = pd.read_parquet(DATA_DIR / "CRSP_TFZ_with_runness.parquet")
+df = pd.read_parquet(DATA_DIR / "crsp_treasury_daily.parquet")
 ```
 
-### Loading without runness (for comparison):
+### Loading without runness and GSW columns:
 
 ```python
 from src.pull_CRSP_treasury import load_CRSP_treasury_consolidated
@@ -436,14 +444,14 @@ df = load_CRSP_treasury_consolidated(with_runness=False)
 | tdbid | Float64 | Daily bid price | CRSP |
 | tdask | Float64 | Daily ask price | CRSP |
 | tdaccint | Float64 | Accrued interest | CRSP |
-| tdyld | Float64 | Yield to maturity | CRSP |
+| tdyld | Float64 | Yield to maturity (daily rate) | CRSP |
 | tdpubout | Float64 | Publicly held outstanding | CRSP |
 | tdtotout | Float64 | Total outstanding | CRSP |
 | tdpdint | Float64 | Paid interest | CRSP |
 | tcouprt | Float64 | Coupon rate | CRSP |
 | itype | Float64 | Issue type code | CRSP |
-| original_maturity | Float64 | Original maturity (years) | Calculated |
-| years_to_maturity | Float64 | Years to maturity | Calculated |
+| original_maturity | Float64 | Original maturity (whole years) | Calculated |
+| years_to_maturity | Float64 | Years to maturity (whole years) | Calculated |
 | tdduratn | Float64 | Macaulay's duration | CRSP |
 | tdretnua | Float64 | Daily unadjusted return | CRSP |
 | days_to_maturity | int64 | Days to maturity | Calculated |
@@ -452,16 +460,16 @@ df = load_CRSP_treasury_consolidated(with_runness=False)
 | gsw_price_dirty | Float64 | GSW model-implied dirty price | Fed + Calculated |
 | gsw_price_clean | Float64 | GSW model-implied clean price | Fed + Calculated |
 | gsw_ytm | Float64 | GSW model-implied yield to maturity | Fed + Calculated |
-| run | int64 | Runness indicator | Auction data |
+| run | int64 | Runness indicator (-1 = unknown) | Auction data |
 | auction_term | object | Standard auction term | Auction data |
 | auction_type | object | Auction security type | Auction data |
 
 ## Dataset Statistics
 
-- **Total Observations**: 2,508,915
-- **Date Range**: 1970-01-02 to 2025-09-30
+- **Total Observations**: 2,574,104
+- **Date Range**: 1970-01-02 to 2026-06-30
 - **Securities**: Notes (75%) and Bonds (25%)
-- **All securities are non-callable** (post-1970 data)
+- **All securities are non-callable** (the pull takes only itype 1 and 2)
 - **Columns**: 29
 
 ## References

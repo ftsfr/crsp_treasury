@@ -117,8 +117,8 @@ tags = [
 access_types = [
     "WRDS Subscription",
 ]
-license = "WRDS"
-restrictions = "No"
+license = "Yes"
+restrictions = "Yes"
 pull_method = "Pulled from WRDS CRSP Treasury Database"
 path = "./_data/ftsfr_treas_bond_returns.parquet"
 date_col = "ds"
@@ -133,7 +133,10 @@ This dataset contains monthly returns for individual Treasury bonds.
 |--------|-------------|
 | unique_id | Treasury record identifier (kytreasno) |
 | ds | Month-end date |
-| y | Monthly return (compounded from daily returns) |
+| y | Monthly return (decimal): change in price plus accrued and paid interest, over the full price at the end of the last month |
+
+An issue has a return only in months that it was quoted from the end of the last month to
+the end of this one, so not in its month of issue or maturity. Flower bonds are included.
 
 ### Data Source
 
@@ -171,8 +174,8 @@ tags = [
 access_types = [
     "WRDS Subscription",
 ]
-license = "WRDS"
-restrictions = "No"
+license = "Yes"
+restrictions = "Yes"
 pull_method = "Pulled from WRDS CRSP Treasury Database"
 path = "./_data/ftsfr_treas_bond_portfolio_returns.parquet"
 date_col = "ds"
@@ -185,8 +188,9 @@ It replicates the maturity-sorted U.S. Treasury bond test portfolios
 (US_bonds_01-US_bonds_10) of He, Kelly, and Manela (2017), \"Intermediary
 Asset Pricing: New Evidence from Many Asset Classes,\" Journal of Financial
 Economics. The replication is verified month-by-month against the published
-HKM data by `src/test_hkm_replication.py` (correlations above 0.99 per
-portfolio in the overlapping sample).
+HKM data by `src/test_hkm_replication.py` (correlations of at least 0.9998
+per portfolio in the overlapping sample). Flower bonds are left out. README.md
+describes the method and where it departs from CRSP's.
 
 ### Columns
 
@@ -194,7 +198,7 @@ portfolio in the overlapping sample).
 |--------|-------------|
 | unique_id | Maturity group (1-10, representing 6-month intervals from 0-5 years) |
 | ds | Month-end date |
-| y | Average monthly return for the maturity group |
+| y | Equal-weighted average monthly return (decimal) for the maturity group. Maturity is measured at the end of the month |
 
 ### Maturity Groups
 
@@ -229,7 +233,6 @@ tags = [
 ]
 publications = [
     "He, Kelly, and Manela (2017) - Intermediary Asset Pricing: New Evidence from Many Asset Classes",
-    "Fama and French (1993) - Common risk factors in the returns on stocks and bonds",
 ]
 docs = """
 ## Treasury Bond Portfolio Returns
@@ -264,7 +267,6 @@ tags = [
 ]
 publications = [
     "He, Kelly, and Manela (2017) - Intermediary Asset Pricing: New Evidence from Many Asset Classes",
-    "Fama and French (1993) - Common risk factors in the returns on stocks and bonds",
 ]
 docs = """
 ## Treasury Bond Portfolio Cumulative Returns

@@ -10,14 +10,15 @@ Inputs:
     - treasuries_with_run_status.parquet: Auction-based runness calculations by date, term, and type
 
 Outputs:
-    - CRSP_TFZ_with_runness.parquet: CRSP data enriched with correct runness measures
+    - crsp_treasury_daily_intermediate.parquet: CRSP data enriched with runness measures
 
 The merge is performed on:
     - CUSIP (security identifier)
     - Date (caldt from CRSP = date from auction data)
 
-Securities without a match in the auction data (e.g., very old issues or non-standard terms)
-are assigned run=0 by default.
+Rows without a match in the auction data (issues sold before the auction data begin in
+November 1979 or after they end, a few issues missing from them, and quotes before the
+issue date) get run=-1, "unknown".
 """
 
 import sys
@@ -53,6 +54,7 @@ def merge_crsp_with_runness(data_dir=DATA_DIR):
         - 1 = first off-the-run
         - 2 = second off-the-run
         - etc.
+        - -1 = unknown (no match in the auction data)
 
     Notes
     -----
@@ -60,7 +62,7 @@ def merge_crsp_with_runness(data_dir=DATA_DIR):
     1. Load CRSP consolidated data (all Treasury bonds and notes with full details)
     2. Load auction-based runness data (properly grouped by term and type)
     3. Merge on cusip (CRSP: 8-char tcusip = auction cusip[:8]) and date (CRSP: caldt, auction: date)
-    4. For unmatched securities, assign run=0 (conservative default)
+    4. For unmatched rows, assign run=-1 (unknown), so that run=0 always means on-the-run
 
     The auction-based runness calculation is superior because it groups securities by:
     - Security type (Note vs Bond)
@@ -105,15 +107,14 @@ def merge_crsp_with_runness(data_dir=DATA_DIR):
         columns={"term": "auction_term", "type": "auction_type"}
     )
 
-    # Fill missing runness with 0 (securities not in auction data)
-    # This is a conservative approach - treats unmatched securities as on-the-run
+    # Unmatched rows are unknown, not on-the-run
     n_missing = merged_df["run"].isna().sum()
     if n_missing > 0:
         print(
             f"  Warning: {n_missing:,} records ({n_missing / len(merged_df) * 100:.1f}%) have no auction data"
         )
-        print("  Assigning run=0 to these securities")
-        merged_df["run"] = merged_df["run"].fillna(0).astype(int)
+        print("  Assigning run=-1 (unknown) to these records")
+        merged_df["run"] = merged_df["run"].fillna(-1).astype(int)
     else:
         merged_df["run"] = merged_df["run"].astype(int)
 
