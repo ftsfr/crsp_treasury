@@ -21,7 +21,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 
 ## Important Note on Data Lag
 
-**CRSP data may have a lag of several weeks to months** depending on when CRSP updates their database. For analysis requiring the most current data, use the `treasury_auctions` dataset instead, whose source is updated within days of each auction. (The copy built in December 2026 stops in February 2026.)
+**CRSP data may have a lag of several weeks to months** depending on when CRSP updates their database. For analysis requiring the most current data, use the `treasury_auctions` dataset instead, whose source is updated within days of each auction.
 
 ## Main Columns
 
@@ -60,7 +60,7 @@ This dataset combines comprehensive U.S. Treasury daily price and yield data fro
 - Date associated with the daily quotation
 - Main time series index
 - Type: datetime64[ns]
-- Range: 1970-01-02 to 2026-06-30
+- Range: 1970-01-02 to 2026-11-30
 
 #### tdatdt
 **Date Dated by Treasury**
@@ -174,8 +174,8 @@ These columns are filled **from January 2017 on** (`GSW_START_DATE` in `dodo.py`
   - `12` = Inflation-Adjusted Notes (TIPS)
 - Type: Float64
 - Distribution in current dataset:
-  - Type 1 (Noncallable Bond): 653,340 observations
-  - Type 2 (Noncallable Note): 1,920,764 observations
+  - Type 1 (Noncallable Bond): 665,075 observations
+  - Type 2 (Noncallable Note): 1,946,133 observations
 
 #### callable
 **Callable Flag**
@@ -261,8 +261,8 @@ These columns are filled **from January 2017 on** (`GSW_START_DATE` in `dodo.py`
 - Calculated from auction data grouped by:
   - Security type (Note vs Bond)
   - Standard auction terms (2Y, 3Y, 5Y, 7Y, 10Y, 20Y, 30Y)
-- `-1` covers 249,920 rows (9.7%): issues sold before the auction data begin in November 1979 or after they end in February 2026, a few issues missing from them, and quotes made before the issue date. Before December 2026 these rows had `run = 0`
-- **From March 2026 on, `run` is out of date**: the auction data on disk stop in February 2026, so an issue that has been replaced since still shows `0`
+- `-1` covers 249,133 rows (9.5%): issues sold before the auction data begin in November 1979, a few issues missing from them, and quotes made before the issue date. Before December 2026 these rows had `run = 0`
+- Three 4-year notes sold a month late, in October 1984 and 1985, were labelled "3-Year" by TreasuryDirect until 2026. They now count as 4-year notes, which changes `run` for 20,138 rows from 1984 to 1996
 
 #### auction_term
 **Auction Term Designation**
@@ -316,7 +316,7 @@ returns_by_run = df.groupby(['caldt', 'run'])['tdretnua'].mean().unstack()
 return_spread = returns_by_run[1] - returns_by_run[0]  # Off-the-run minus on-the-run
 ```
 
-The mean of this spread is 11 bp a year (daily mean × 252, February 1980 to June 2026). When unmatched issues were still marked `run = 0`, the same code gave 55 bp.
+The mean of this spread is 11 bp a year (daily mean × 252, February 1980 to November 2026). When unmatched issues were still marked `run = 0`, the same code gave 55 bp (to June 2026).
 
 ### 3. Duration Analysis by Runness
 
@@ -466,8 +466,8 @@ df = load_CRSP_treasury_consolidated(with_runness=False)
 
 ## Dataset Statistics
 
-- **Total Observations**: 2,574,104
-- **Date Range**: 1970-01-02 to 2026-06-30
+- **Total Observations**: 2,611,208
+- **Date Range**: 1970-01-02 to 2026-11-30
 - **Securities**: Notes (75%) and Bonds (25%)
 - **All securities are non-callable** (the pull takes only itype 1 and 2)
 - **Columns**: 29

@@ -23,14 +23,12 @@ This is one pipeline in the larger `ftsfr` monorepo.
    WRDS_USERNAME=your_wrds_username
    ```
 
-3. **Install dependencies**
-   ```bash
-   pip install -r requirements.txt
-   ```
+3. Install [uv](https://docs.astral.sh/uv/getting-started/installation/). On the first run it installs Python and every
+   package, at the versions in `uv.lock`
 
 4. **Run the pipeline**
    ```bash
-   doit
+   uv run doit
    ```
 
 ## Pipeline
@@ -167,8 +165,9 @@ difference from HKM in bp a month (February 1971 to 2012):
 
 ## Known limits
 
-- The auction data on disk stop in February 2026 and the CRSP data in June 2026. Issues sold
-  after that have `run = -1`, and the ranks of older issues are not updated.
+- The data were pulled on 2026-12-22. The CRSP data end in November 2026.
+- TreasuryDirect renamed about half of its fields in 2026 and dropped the nominal term, which the
+  pipeline now works out itself (`nominal_term` in `src/pull_treasury_auction_stats.py`).
 - `load_CRSP_treasury_consolidated(with_runness=True)` (the default) and
   `load_treasury_auction_with_runness()` read files that the pipeline no longer writes. Read
   `crsp_treasury_daily.parquet` and `treasury_auctions.parquet` instead.
@@ -183,9 +182,9 @@ WRDS_USERNAME=your_wrds_username
 
 ## Requirements
 
-- Python 3.10+
+- Python 3.12, which uv installs if it is missing
 - WRDS account (for CRSP data access)
-- See `requirements.txt` for Python package dependencies
+- Python packages: see `pyproject.toml` and `uv.lock`
 
 ## Key Features
 

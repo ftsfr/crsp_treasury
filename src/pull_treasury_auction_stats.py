@@ -26,8 +26,6 @@ Core Identifiers:
 Security Information:
 - securityType: Type of marketable security (Bill, Note, Bond, TIPS, FRN)
 - securityTerm: Term of the security (e.g., "4-Week", "2-Year", "30-Year")
-- securityTermDayMonth: Security term expressed in days/months format
-- securityTermWeekYear: Security term expressed in weeks/years format
 - series: Series designation for notes (letter + year of maturity)
 - type: Additional security type classification
 - term: Alternative term designation
@@ -41,7 +39,6 @@ Key Dates:
 - auctionDateYear: Year of the auction
 - datedDate: Date interest begins accruing (usually same as issue date)
 - maturingDate: Date of maturing securities being replaced
-- firstInterestPaymentDate: Date of first interest payment (for notes/bonds)
 - originalIssueDate: First issue date for reopened securities
 - originalDatedDate: Original dated date for reopened securities
 - callDate: Date bond can be called (pre-1985 bonds)
@@ -62,7 +59,6 @@ Interest/Rate Information:
 
 Accrued Interest:
 - accruedInterestPer1000: Accrued interest per $1,000 (unadjusted)
-- accruedInterestPer100: Accrued interest per $100 (unadjusted)
 - adjustedAccruedInterestPer1000: Inflation-adjusted accrued interest (TIPS)
 - unadjustedAccruedInterestPer1000: Unadjusted accrued interest (TIPS)
 
@@ -98,9 +94,7 @@ Auction Statistics:
 Bidder Categories:
 - competitiveAccepted: Dollar amount awarded to competitive bidders (who specify rate/yield)
 - competitiveTendered: Dollar amount competitive bidders tried to buy
-- competitiveTendersAccepted: Number of competitive bids that were successful
 - competitiveBidDecimals: Decimal places allowed in competitive bids
-- noncompetitiveAccepted: Dollar amount awarded to noncompetitive bidders (who accept any rate)
 - noncompetitiveTendersAccepted: Number of noncompetitive bids that were successful
 - primaryDealerAccepted: Amount awarded to primary dealers (large banks/brokers)
 - primaryDealerTendered: Amount primary dealers bid for
@@ -114,9 +108,7 @@ Bidder Categories:
 Federal Reserve & Foreign:
 - somaAccepted: Dollar amount the Fed was awarded in this auction
 - somaTendered: Dollar amount the Fed bid for in this auction
-- somaIncluded: Boolean indicating if the Fed participated in this auction
 - somaHoldings: Fed's current holdings of this specific security
-- fimaIncluded: Whether foreign/international accounts included
 - fimaNoncompetitiveAccepted: Foreign/international noncompetitive accepted
 - fimaNoncompetitiveTendered: Foreign/international noncompetitive tendered
 
@@ -162,39 +154,192 @@ Documentation:
 - pdfFilenameSpecialAnnouncement: PDF file for special announcements
 - xmlFilenameAnnouncement: XML file for auction announcement
 - xmlFilenameCompetitiveResults: XML file for competitive results
-- xmlFilenameSpecialAnnouncement: XML file for special announcements
-
-STRIPS Components:
-- tintCusip1: CUSIP for first interest component
-- tintCusip2: CUSIP for second interest component
-- tintCusip1DueDate: Due date for first interest component
-- tintCusip2DueDate: Due date for second interest component
 
 Metadata:
 - updatedTimestamp: Timestamp of last update
 """
 
 import json
-import urllib.request
 from pathlib import Path
 
 import chartbook
+import numpy as np
 import pandas as pd
+import requests
 
 BASE_DIR = chartbook.env.get_project_root()
 DATA_DIR = BASE_DIR / "_data"
 
 
+URL = "https://treasurydirect.gov/TA_WS/securities/jqsearch?format=jsonp"
+
+# TreasuryDirect renamed about half of its fields in 2026. This file keeps the names it has
+# always had: "ours": "theirs", or the first of several that has a value.
+FIELDS = {
+    "refCpiOnIssueDate": "referenceCpiOnIssueDate",
+    "refCpiOnDatedDate": "referenceCpiOnOriginalDatedDate",
+    "auctionDate": "competitiveAuctionCloseDate",
+    "auctionDateYear": "competitiveAuctionCloseDateYear",
+    "accruedInterestPer1000": "accruedInterest",
+    "adjustedAccruedInterestPer1000": "adjustedAccruedInterest",
+    "allocationPercentage": [
+        "allottedAtHighRatePercentage",
+        "allottedAtHighYieldPercentage",
+        "allottedAtHighDiscountMarginPercentage",
+    ],
+    "allocationPercentageDecimals": "allottedAtHighPercentageDecimals",
+    "announcedCusip": "announcedAsCusip",
+    "auctionFormat": "pricingMethod",
+    "averageMedianDiscountRate": ["medianRate", "averageRate"],
+    "averageMedianInvestmentRate": "averageInvestmentRate",
+    "averageMedianPrice": "averagePrice",
+    "averageMedianDiscountMargin": ["medianDiscountMargin", "averageDiscountMargin"],
+    "averageMedianYield": ["medianYield", "averageYield"],
+    "backDated": "datedDateDifferentFromIssueDate",
+    "callDate": "eligibleToCallDate",
+    "cashManagementBillCMB": "cashManagementBill",
+    "closingTimeCompetitive": "competitiveAuctionCloseTime",
+    "closingTimeNoncompetitive": "noncompetitiveAuctionCloseTime",
+    "competitiveAccepted": "subtotalCompetitiveParAwardedInsideOfOfferingAmount",
+    "competitiveTendered": "subtotalCompetitiveParRecognizedInsideOfOfferingAmount",
+    "directBidderAccepted": "directBiddersCompetitiveParAwarded",
+    "directBidderTendered": "directBiddersCompetitiveParRecognized",
+    "estimatedAmountOfPubliclyHeldMaturingSecuritiesByType": "privateHoldings",
+    "fimaNoncompetitiveAccepted": "fimaNoncompetitiveParAwarded",
+    "fimaNoncompetitiveTendered": "fimaNoncompetitiveParRecognized",
+    "firstInterestPeriod": "firstInterestPaymentLength",
+    "frnIndexDeterminationDate": "indexDeterminationDate",
+    "frnIndexDeterminationRate": "indexDeterminationRate",
+    "highDiscountRate": "highRate",
+    "highInvestmentRate": "investmentRate",
+    "indirectBidderAccepted": "indirectBiddersCompetitiveParAwarded",
+    "indirectBidderTendered": "indirectBiddersCompetitiveParRecognized",
+    "interestPaymentFrequency": "frequencyOfInterestPayments",
+    "lowDiscountRate": "lowRate",
+    "maximumSingleBid": "maximumCompetitiveAward",
+    "minimumBidAmount": "minimumToBidAmount",
+    "minimumStripAmount": "minimumAmountRequiredForStrips",
+    "minimumToIssue": "minimumToIssueAmount",
+    "multiplesToBid": "multipleToBidAmount",
+    "multiplesToIssue": "multipleToIssueAmount",
+    "noncompetitiveTendersAccepted": "noncompetitiveBidsAccepted",
+    "originalCusip": "announcedAsCusip",
+    "pdfFilenameAnnouncement": "treasuryOfferingAnnouncementPressReleaseFileName",
+    "pdfFilenameCompetitiveResults": "treasuryAuctionResultsPressReleaseFileName",
+    "pdfFilenameNoncompetitiveResults": "treasuryNoncompetitiveAuctionResultsPressReleaseFileName",
+    "pdfFilenameSpecialAnnouncement": "treasurySpecialAnnouncementFileName",
+    "pricePer100": "highPrice",
+    "primaryDealerAccepted": "primaryDealersCompetitiveParAwarded",
+    "primaryDealerTendered": "primaryDealersCompetitiveParRecognized",
+    "somaAccepted": "somaNoncompetitiveParAwarded",
+    "somaTendered": "somaNoncompetitiveParRecognized",
+    "standardInterestPaymentPer1000": "standardInterestPayment",
+    "tiinConversionFactorPer1000": "tiinConversionFactor",
+    "tips": "inflationProtected",
+    "totalAccepted": "grandTotalParAwarded",
+    "totalTendered": "grandTotalParRecognized",
+    "treasuryRetailAccepted": "retailNoncompetitiveParAwarded",
+    "treasuryRetailTendersAccepted": "treasuryRetailBidsAccepted",
+    "unadjustedAccruedInterestPer1000": "unadjustedAccruedInterest",
+    "xmlFilenameAnnouncement": "treasuryOfferingAnnouncementXmlFileName",
+    "xmlFilenameCompetitiveResults": "treasuryAuctionResultsXmlFileName",
+}
+
+# Fields that have the same name in both
+SAME_FIELDS = [
+    "cusip",
+    "issueDate",
+    "securityType",
+    "securityTerm",
+    "maturityDate",
+    "interestRate",
+    "announcementDate",
+    "datedDate",
+    "adjustedPrice",
+    "bidToCoverRatio",
+    "callable",
+    "calledDate",
+    "competitiveBidDecimals",
+    "corpusCusip",
+    "cpiBaseReferencePeriod",
+    "currentlyOutstanding",
+    "floatingRate",
+    "highPrice",
+    "highDiscountMargin",
+    "highYield",
+    "indexRatioOnIssueDate",
+    "lowInvestmentRate",
+    "lowPrice",
+    "lowDiscountMargin",
+    "lowYield",
+    "maturingDate",
+    "maximumCompetitiveAward",
+    "maximumNoncompetitiveAward",
+    "nlpExclusionAmount",
+    "nlpReportingThreshold",
+    "offeringAmount",
+    "originalDatedDate",
+    "originalIssueDate",
+    "originalSecurityTerm",
+    "reopening",
+    "series",
+    "somaHoldings",
+    "spread",
+    "strippable",
+    "type",
+    "unadjustedPrice",
+    "updatedTimestamp",
+]
+
+ISSUE_TERMS = np.array([2, 3, 4, 5, 7, 10, 15, 20, 30])
+
+
+def nominal_term(df):
+    """
+    The term an issue is known by, e.g. "10-Year" for a 10-year note reopened after a month.
+
+    TreasuryDirect no longer gives it. `securityTerm` is what is left at the auction, and
+    `originalSecurityTerm` is the term when a reopened issue was first sold.
+    """
+    term = df["securityTerm"].astype(object)
+    is_coupon = df["type"].isin(["Note", "Bond", "TIPS", "FRN"])
+    whole = term.str.fullmatch(r"\d+-Year")
+    original = df["originalSecurityTerm"].replace("", None).fillna(term)
+    parts = original.str.extract(r"(?:(\d+)-Year)?\s*(?:(\d+)-Month)?").astype(float).fillna(0)
+    years = (parts[0] + parts[1] / 12).to_numpy()
+    nearest = ISSUE_TERMS[np.abs(years[:, None] - ISSUE_TERMS).argmin(axis=1)]
+    rounded = pd.Series([f"{y}-Year" for y in nearest], index=df.index)
+    # Cash management bills have no standard term
+    return term.mask(is_coupon & ~whole, rounded).mask(df["type"] == "CMB", "")
+
+
+def standard_names(raw):
+    """Give the table of TreasuryDirect the column names of this file."""
+    needed = set(SAME_FIELDS) | {"datedDateDifferentFromIssueDate"}
+    needed |= {f for v in FIELDS.values() for f in ([v] if isinstance(v, str) else v)}
+    if gone := sorted(needed - set(raw.columns)):
+        raise ValueError(f"TreasuryDirect no longer gives these fields: {gone}")
+    out = {name: raw[name] for name in SAME_FIELDS}
+    for ours, theirs in FIELDS.items():
+        first, *others = [theirs] if isinstance(theirs, str) else theirs
+        out[ours] = raw[first]
+        for other in others:
+            out[ours] = out[ours].where(out[ours] != "", raw[other])
+    out["term"] = nominal_term(raw)
+    out["backDatedDate"] = raw["datedDate"].where(raw["datedDateDifferentFromIssueDate"] == "Yes", "")
+    return pd.DataFrame(out)
+
+
 def pull_treasury_auction_data():
-    url = "https://treasurydirect.gov/TA_WS/securities/jqsearch?format=jsonp"
+    response = requests.get(URL, timeout=300)  # compressed, about 10 MB
+    response.raise_for_status()
+    text = response.text
+    data = json.loads(text[text.index("(") + 1 : text.rindex(")")])
+    return clean(standard_names(pd.DataFrame(data["securityList"]).fillna("")))
 
-    with urllib.request.urlopen(url) as wpg:
-        x = wpg.read()
-        data = json.loads(x.replace(b");", b"").replace(b"callback (", b""))
 
-    df = pd.DataFrame(data["securityList"])
-
-    # Date columns
+def clean(df):
+    """Dates, numbers and true/false columns in their own types."""
     date_cols = [
         "issueDate",
         "maturityDate",
@@ -204,12 +349,9 @@ def pull_treasury_auction_data():
         "backDatedDate",
         "callDate",
         "calledDate",
-        "firstInterestPaymentDate",
         "maturingDate",
         "originalDatedDate",
         "originalIssueDate",
-        "tintCusip1DueDate",
-        "tintCusip2DueDate",
     ]
     df[date_cols] = df[date_cols].apply(pd.to_datetime, errors="coerce")
 
@@ -217,7 +359,6 @@ def pull_treasury_auction_data():
     numeric_cols = [
         "interestRate",
         "accruedInterestPer1000",
-        "accruedInterestPer100",
         "adjustedAccruedInterestPer1000",
         "adjustedPrice",
         "allocationPercentage",
@@ -230,20 +371,17 @@ def pull_treasury_auction_data():
     ]
     df[numeric_cols] = df[numeric_cols].apply(pd.to_numeric, errors="coerce")
 
-    # Boolean columns
     bool_cols = [
         "backDated",
         "callable",
         "cashManagementBillCMB",
-        "fimaIncluded",
         "floatingRate",
         "reopening",
-        "somaIncluded",
         "strippable",
         "tips",
     ]
     for col in bool_cols:
-        df[col] = df[col].map({"true": True, "false": False})
+        df[col] = df[col].map({"Yes": True, "No": False})
 
     return df
 
@@ -252,135 +390,7 @@ def load_treasury_auction_data(data_dir: Path = DATA_DIR):
     """
     Load treasury auction data from parquet file.
 
-    >>> df = load_treasury_auction_data()
-    >>> df.info(verbose=True)
-    <class 'pandas.core.frame.DataFrame'>
-    RangeIndex: 10569 entries, 0 to 10568
-    Data columns (total 120 columns):
-    #    Column                                                 Dtype
-    ---   ------                                                 -----
-    0    cusip                                                  object
-    1    issueDate                                              datetime64[ns]
-    2    securityType                                           object
-    3    securityTerm                                           object
-    4    maturityDate                                           datetime64[ns]
-    5    interestRate                                           float64
-    6    refCpiOnIssueDate                                      object
-    7    refCpiOnDatedDate                                      object
-    8    announcementDate                                       datetime64[ns]
-    9    auctionDate                                            datetime64[ns]
-    10   auctionDateYear                                        object
-    11   datedDate                                              datetime64[ns]
-    12   accruedInterestPer1000                                 float64
-    13   accruedInterestPer100                                  float64
-    14   adjustedAccruedInterestPer1000                         float64
-    15   adjustedPrice                                          float64
-    16   allocationPercentage                                   float64
-    17   allocationPercentageDecimals                           object
-    18   announcedCusip                                         object
-    19   auctionFormat                                          object
-    20   averageMedianDiscountRate                              float64
-    21   averageMedianInvestmentRate                            float64
-    22   averageMedianPrice                                     float64
-    23   averageMedianDiscountMargin                            object
-    24   averageMedianYield                                     object
-    25   backDated                                              object
-    26   backDatedDate                                          datetime64[ns]
-    27   bidToCoverRatio                                        float64
-    28   callDate                                               datetime64[ns]
-    29   callable                                               object
-    30   calledDate                                             datetime64[ns]
-    31   cashManagementBillCMB                                  object
-    32   closingTimeCompetitive                                 object
-    33   closingTimeNoncompetitive                              object
-    34   competitiveAccepted                                    object
-    35   competitiveBidDecimals                                 object
-    36   competitiveTendered                                    object
-    37   competitiveTendersAccepted                             object
-    38   corpusCusip                                            object
-    39   cpiBaseReferencePeriod                                 object
-    40   currentlyOutstanding                                   object
-    41   directBidderAccepted                                   object
-    42   directBidderTendered                                   object
-    43   estimatedAmountOfPubliclyHeldMaturingSecuritiesByType  object
-    44   fimaIncluded                                           object
-    45   fimaNoncompetitiveAccepted                             object
-    46   fimaNoncompetitiveTendered                             object
-    47   firstInterestPeriod                                    object
-    48   firstInterestPaymentDate                               datetime64[ns]
-    49   floatingRate                                           object
-    50   frnIndexDeterminationDate                              object
-    51   frnIndexDeterminationRate                              object
-    52   highDiscountRate                                       object
-    53   highInvestmentRate                                     object
-    54   highPrice                                              object
-    55   highDiscountMargin                                     object
-    56   highYield                                              object
-    57   indexRatioOnIssueDate                                  object
-    58   indirectBidderAccepted                                 object
-    59   indirectBidderTendered                                 object
-    60   interestPaymentFrequency                               object
-    61   lowDiscountRate                                        object
-    62   lowInvestmentRate                                      object
-    63   lowPrice                                               object
-    64   lowDiscountMargin                                      object
-    65   lowYield                                               object
-    66   maturingDate                                           datetime64[ns]
-    67   maximumCompetitiveAward                                object
-    68   maximumNoncompetitiveAward                             object
-    69   maximumSingleBid                                       object
-    70   minimumBidAmount                                       object
-    71   minimumStripAmount                                     object
-    72   minimumToIssue                                         object
-    73   multiplesToBid                                         object
-    74   multiplesToIssue                                       object
-    75   nlpExclusionAmount                                     object
-    76   nlpReportingThreshold                                  object
-    77   noncompetitiveAccepted                                 object
-    78   noncompetitiveTendersAccepted                          object
-    79   offeringAmount                                         object
-    80   originalCusip                                          object
-    81   originalDatedDate                                      datetime64[ns]
-    82   originalIssueDate                                      datetime64[ns]
-    83   originalSecurityTerm                                   object
-    84   pdfFilenameAnnouncement                                object
-    85   pdfFilenameCompetitiveResults                          object
-    86   pdfFilenameNoncompetitiveResults                       object
-    87   pdfFilenameSpecialAnnouncement                         object
-    88   pricePer100                                            object
-    89   primaryDealerAccepted                                  object
-    90   primaryDealerTendered                                  object
-    91   reopening                                              object
-    92   securityTermDayMonth                                   object
-    93   securityTermWeekYear                                   object
-    94   series                                                 object
-    95   somaAccepted                                           object
-    96   somaHoldings                                           object
-    97   somaIncluded                                           object
-    98   somaTendered                                           object
-    99   spread                                                 object
-    100  standardInterestPaymentPer1000                         object
-    101  strippable                                             object
-    102  term                                                   object
-    103  tiinConversionFactorPer1000                            object
-    104  tips                                                   object
-    105  totalAccepted                                          float64
-    106  totalTendered                                          float64
-    107  treasuryRetailAccepted                                 object
-    108  treasuryRetailTendersAccepted                          object
-    109  type                                                   object
-    110  unadjustedAccruedInterestPer1000                       object
-    111  unadjustedPrice                                        object
-    112  updatedTimestamp                                       object
-    113  xmlFilenameAnnouncement                                object
-    114  xmlFilenameCompetitiveResults                          object
-    115  xmlFilenameSpecialAnnouncement                         object
-    116  tintCusip1                                             object
-    117  tintCusip2                                             object
-    118  tintCusip1DueDate                                      datetime64[ns]
-    119  tintCusip2DueDate                                      datetime64[ns]
-    dtypes: datetime64[ns](14), float64(12), object(94)
-    memory usage: 9.7+ MB
+    One row per auction: every bill, note and bond auction since November 1979.
     """
     df = pd.read_parquet(data_dir / "treasury_auction_stats.parquet")
     return df

@@ -71,7 +71,7 @@ def merge_auction_with_runness(data_dir=DATA_DIR):
 
     Key columns in the output include:
     - All auction statistics (bidToCoverRatio, totalAccepted, totalTendered, etc.)
-    - SOMA participation data (somaAccepted, somaTendered, somaIncluded)
+    - SOMA participation data (somaAccepted, somaTendered)
     - Auction results (averageMedianYield, highYield, lowYield, etc.)
     - Runness indicator (run)
     - Security characteristics (securityType, securityTerm, maturityDate, etc.)

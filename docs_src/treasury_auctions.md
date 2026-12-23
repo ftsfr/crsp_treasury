@@ -2,7 +2,7 @@ Treasury Auction Data with Runness
 
 ## Overview
 
-This dataset combines comprehensive U.S. Treasury auction statistics from TreasuryDirect.gov with runness calculations. Unlike the CRSP-based dataset, this data is **frequently updated with minimal lag**, making it ideal for real-time analysis of Treasury market conditions. The copy built in December 2026 stops in February 2026.
+This dataset combines comprehensive U.S. Treasury auction statistics from TreasuryDirect.gov with runness calculations. Unlike the CRSP-based dataset, this data is **frequently updated with minimal lag**, making it ideal for real-time analysis of Treasury market conditions.
 
 The dataset provides detailed information about U.S. Treasury securities and auction outcomes. Treasury securities are financial instruments used by the U.S. government to borrow money. The auction process is a critical mechanism that determines the demand for these securities, their pricing, and the borrowing cost for the government.
 
@@ -17,6 +17,7 @@ The dataset provides detailed information about U.S. Treasury securities and auc
 
 - **Primary**: TreasuryDirect.gov Web API (https://treasurydirect.gov/TA_WS/securities/jqsearch)
 - **Runness Calculations**: Derived from auction data, grouped by security type (Note/Bond) and standard auction terms
+- **Column names**: TreasuryDirect renamed about half of its fields in 2026. This file keeps the earlier names (`FIELDS` in `src/pull_treasury_auction_stats.py` has the list). Thirteen fields that TreasuryDirect no longer gives are gone: `accruedInterestPer100`, `competitiveTendersAccepted`, `fimaIncluded`, `firstInterestPaymentDate`, `noncompetitiveAccepted`, `securityTermDayMonth`, `securityTermWeekYear`, `somaIncluded`, `xmlFilenameSpecialAnnouncement`, and the CUSIPs and due dates of the first two TINT components. `term` is no longer given either, and is worked out from `securityTerm` and `originalSecurityTerm`.
 
 ## Treasury Auction Process
 
@@ -75,14 +76,6 @@ This group helps identify and classify Treasury securities.
 #### type
 **Type**: `str`
 **Description**: Security type classification used for runness calculations: "Note" or "Bond". This is used in conjunction with `term` to properly group securities for on-the-run/off-the-run designation.
-
-#### securityTermDayMonth
-**Type**: `str`
-**Description**: Short-term security term expressed in days or months (e.g., "91-Day" for bills).
-
-#### securityTermWeekYear
-**Type**: `str`
-**Description**: Security term expressed in weeks or years for clarity.
 
 #### originalSecurityTerm
 **Type**: `str`
@@ -144,10 +137,6 @@ These columns capture the key dates in the lifecycle of Treasury securities.
 **Type**: `datetime64[ns]`
 **Description**: The dated date from the original security issue, used for reopened securities.
 
-#### firstInterestPaymentDate
-**Type**: `datetime64[ns]`
-**Description**: The date of the first interest payment (for securities with periodic interest). Most Treasury notes and bonds pay interest semi-annually.
-
 #### maturingDate
 **Type**: `datetime64[ns]`
 **Description**: Date when maturing securities from a previous issue are replaced by this new issue (relevant for refinancing operations).
@@ -177,7 +166,7 @@ This critical field identifies the on-the-run status of securities.
 - Higher values indicate older issues
 - `-1` = Not issued yet on the auction date, so it has no rank
 
-A new security is issued a few days after its auction, so on the auction date only a reopened security has a rank. That is why 1,880 of the 2,312 rows have `run = -1`: they are the first auctions of a security, which becomes on-the-run when it is issued. Before December 2026 these rows had `run = 0`.
+A new security is issued a few days after its auction, so on the auction date only a reopened security has a rank. That is why 1,929 of the 2,382 rows have `run = -1`: they are the first auctions of a security, which becomes on-the-run when it is issued. Before December 2026 these rows had `run = 0`.
 
 The runness calculation is performed by grouping securities by their `type` (Note/Bond) and `term` (2-Year, 10-Year, etc.), then ranking by issue date. This provides accurate classification of liquidity tiers, as on-the-run securities typically trade with higher liquidity and lower yields than off-the-run securities.
 
@@ -297,14 +286,6 @@ These columns provide detailed insights into bidder behavior and participation a
 **Type**: `float64`
 **Description**: The total dollar amount (in millions) of competitive bids accepted by the Treasury.
 
-#### competitiveTendersAccepted
-**Type**: `bool`
-**Description**: Boolean indicating whether any competitive tenders were accepted.
-
-#### noncompetitiveAccepted
-**Type**: `float64`
-**Description**: The total dollar amount (in millions) of non-competitive bids accepted. Non-competitive bidders agree to accept whatever yield is determined at auction and are guaranteed acceptance up to limits ($10 million for Treasury bills, $5 million for notes/bonds).
-
 #### noncompetitiveTendersAccepted
 **Type**: `bool`
 **Description**: Boolean indicating whether any non-competitive tenders were accepted.
@@ -337,10 +318,6 @@ These columns provide detailed insights into bidder behavior and participation a
 
 These columns track Federal Reserve System Open Market Account (SOMA) participation in Treasury auctions.
 
-#### somaIncluded
-**Type**: `bool`
-**Description**: Boolean indicating whether the Federal Reserve (SOMA) participated in this auction. SOMA participation occurs during quantitative easing programs or to reinvest maturing securities.
-
 #### somaTendered
 **Type**: `float64`
 **Description**: The dollar amount (in millions) the Federal Reserve bid for in the auction.
@@ -354,10 +331,6 @@ These columns track Federal Reserve System Open Market Account (SOMA) participat
 **Description**: The Federal Reserve's current holdings (in millions) of this specific security. This is important for understanding the Fed's balance sheet composition and the float available for private investors.
 
 ### 8. Foreign and International Participation
-
-#### fimaIncluded
-**Type**: `bool`
-**Description**: Boolean indicating whether the Foreign and International Monetary Authorities (FIMA) participated. FIMA includes foreign central banks and international organizations.
 
 #### fimaNoncompetitiveAccepted
 **Type**: `float64`
@@ -392,10 +365,6 @@ These columns track Federal Reserve System Open Market Account (SOMA) participat
 **Description**: Boolean indicating whether this is a Cash Management Bill (CMB). CMBs are short-term bills issued on an as-needed basis with irregular terms.
 
 ### 11. Accrued Interest and Index Adjustments
-
-#### accruedInterestPer100
-**Type**: `float64`
-**Description**: Accrued interest per $100 face value from the dated date to the issue date, important for reopened securities.
 
 #### accruedInterestPer1000
 **Type**: `float64`
@@ -537,22 +506,6 @@ These fields apply only to Treasury Inflation-Protected Securities.
 **Type**: `float64`
 **Description**: Conversion factor per $1,000 face value for Treasury Inflation-Indexed Notes (TIIN).
 
-#### tintCusip1
-**Type**: `str`
-**Description**: First component CUSIP for complex securities.
-
-#### tintCusip2
-**Type**: `str`
-**Description**: Second component CUSIP for complex securities.
-
-#### tintCusip1DueDate
-**Type**: `datetime64[ns]`
-**Description**: Due date for the first component.
-
-#### tintCusip2DueDate
-**Type**: `datetime64[ns]`
-**Description**: Due date for the second component.
-
 ### 19. Documentation References
 
 #### pdfFilenameAnnouncement
@@ -578,10 +531,6 @@ These fields apply only to Treasury Inflation-Protected Securities.
 #### xmlFilenameCompetitiveResults
 **Type**: `str`
 **Description**: Filename of the XML file containing competitive bidding results.
-
-#### xmlFilenameSpecialAnnouncement
-**Type**: `str`
-**Description**: Filename of the XML file containing special announcements.
 
 ### 20. Data Update Information
 
@@ -663,11 +612,11 @@ df = pd.read_parquet(DATA_DIR / "treasury_auctions.parquet")
 
 ## Dataset Statistics
 
-- **Total Records**: 2,312 auction records
+- **Total Records**: 2,382 auction records
 - **Security Types**: Notes and Bonds (Bills excluded)
-- **Date Range**: Auctions from October 1979 to February 2026
+- **Date Range**: Auctions from October 1979 to December 2026
 - **Update Frequency**: Very frequent (hours to days after auction)
-- **Total Fields**: 120+ columns
+- **Total Fields**: 110 columns
 
 ---
 

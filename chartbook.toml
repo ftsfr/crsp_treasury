@@ -11,16 +11,16 @@ os_compatibility = [
     "Linux",
     "MacOS",
 ]
-requires_chartbook = ">=0.6.0"
+requires_chartbook = ">=0.7.1.dev0"
 
 [scripts]
-build = "doit"
+build = "uv run doit"
 
 [notebooks.summary_treasury_bond_returns_ipynb]
 name = "summary_treasury_bond_returns_ipynb"
 description = "summary_treasury_bond_returns_ipynb"
 path = "_output/_notebook_build/summary_treasury_bond_returns_ipynb.ipynb"
-publishable = true
+publish = true
 
 [dataframes.crsp_treasury_daily]
 name = "crsp_treasury_daily"
@@ -223,7 +223,7 @@ CRSP US Treasury Database via WRDS
 [charts.treasury_returns_replication]
 name = "Treasury Bond Portfolio Returns"
 description = "Treasury bond portfolio returns from CRSP data"
-dataframe = "ftsfr_treas_bond_portfolio_returns"
+depends_on = ["dataframe/ftsfr_treas_bond_portfolio_returns"]
 path = "./_output/treasury_returns_replication.html"
 tags = [
     "treasury",
@@ -257,7 +257,7 @@ CRSP US Treasury Database via WRDS
 [charts.treasury_cumulative_returns]
 name = "Treasury Bond Portfolio Cumulative Returns"
 description = "Cumulative returns showing growth of $1 invested in Treasury bond portfolios"
-dataframe = "ftsfr_treas_bond_portfolio_returns"
+depends_on = ["dataframe/ftsfr_treas_bond_portfolio_returns"]
 path = "./_output/treasury_cumulative_returns.html"
 tags = [
     "treasury",
