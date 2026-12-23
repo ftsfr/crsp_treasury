@@ -34,7 +34,7 @@ This is one pipeline in the larger `ftsfr` monorepo.
 ## Pipeline
 
 The DAG is defined in `dodo.py`; data flows through Parquet files in `_data/`, and final
-HTML/site artifacts land in `_output/` and `docs/`. Running `doit` executes the full chain:
+HTML/site artifacts land in `_output/` and `docs/`. Running `uv run doit` executes the full chain:
 
 1. **Pull** — TreasuryDirect auction stats, CRSP Treasury daily/info (WRDS), Fed yield-curve
    (GSW/Svensson) parameters, and He-Kelly-Manela factors.
@@ -47,7 +47,7 @@ HTML/site artifacts land in `_output/` and `docs/`. Running `doit` executes the 
    portfolio replication.
 6. **Site** — build notebooks, charts, and the chartbook site (`docs/index.html`).
 
-Run a single step with `doit <task_name>` (see `doit list`).
+Run a single step with `uv run doit <task_name>` (see `uv run doit list`).
 
 ## Data Sources
 
