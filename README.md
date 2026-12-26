@@ -2,6 +2,8 @@
 
 Monthly returns of US Treasury notes and bonds, and of ten portfolios sorted on maturity, from January 1970 to November 2026.
 
+**Replication.** It replicates the ten Treasury portfolios of He, Kelly, and Manela (2017), each with a correlation above 0.9997 with the published series (see the [replication notes](docs_src/replication_notes.md#comparison-with-the-published-portfolios)).
+
 ## What you get
 
 | File in `_data/` | Content |
@@ -51,7 +53,7 @@ has revised its data.
 
 ## Method
 
-The portfolios replicate the ten Treasury portfolios of He, Kelly, and Manela (2017), which are CRSP's Fama maturity portfolios. The return is the change in price plus accrued and paid interest, and the bonds have equal weights. Each portfolio has a correlation of at least 0.9998 with the published series.
+The portfolios replicate the ten Treasury portfolios of He, Kelly, and Manela (2017), which are CRSP's Fama maturity portfolios. The return is the change in price plus accrued and paid interest, and the bonds have equal weights.
 
 ## Data sources
 

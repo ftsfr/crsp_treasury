@@ -66,6 +66,20 @@ about 0.25 bp. Their 12 blank months after February 1971 are months in which one
 buckets is empty, and it is empty in our data too. (In February 1971 they have a return for
 bucket 4 and we have none, because its only issue is a callable bond; see above.)
 
+## Comparison with the published portfolios
+
+Our ten portfolios against `US_bonds_01` to `US_bonds_10`, which He, Kelly, and Manela post, February 1971 to December
+2012, 4,909 returns in all:
+
+| | |
+|---|---|
+| Lowest correlation of a portfolio | 0.9998 |
+| Mean absolute difference | 0.48 basis points a month |
+| Largest difference | 25 basis points |
+| Returns equal at the four decimals that they publish | 85% |
+
+`src/test_hkm_replication.py` repeats this comparison in every build.
+
 ## Known limits
 
 - The data were pulled on 2026-12-22. The CRSP data end in November 2026.
